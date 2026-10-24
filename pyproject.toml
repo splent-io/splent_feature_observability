@@ -13,7 +13,15 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-
+    # report_degraded, register_readiness_listener and request_id are in the
+    # framework release after 1.24.0. Raise this to that release when it is
+    # out; 1.24.0 is what the workspace's copy says until then.
+    "splent_framework>=1.24.0",
+    # The Sentry SDK, which GlitchTip speaks as well. Imported only when
+    # OBSERVABILITY_BACKEND is glitchtip or sentry.
+    "sentry-sdk[flask]>=2.20,<3",
+    # Matrix and Telegram, over HTTPS.
+    "requests>=2.33,<3",
 ]
 
 [tool.setuptools]
@@ -46,41 +54,122 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.42.0"
 
+# ── Feature Contract (auto-generated) ────────────────────────────────────────
+# Run `splent feature:contract --write` to refresh it from the source.
+# A refresh keeps description, category, tags, env,
+# requires.features_manual (dependencies invisible to static analysis),
+# requires.features_optional (what the scan infers is added to it)
+# and provides.routes_manual (routes built from configuration at
+# registration time, which have no literal path to find in source).
 [tool.splent.contract]
-description = "observability feature"
+description = "Errors to GlitchTip, Sentry or email, and alerts by email, Matrix or Telegram on unhandled errors, failed readiness and degraded services"
+archetype = "service"
+category = "operations"
+tags = ["observability", "errors", "alerts", "glitchtip", "sentry", "matrix", "telegram"]
 
 [tool.splent.contract.provides]
-routes = []
-blueprints = []
-models = []
-commands = []
+routes     = []
+blueprints = ["observability_bp"]
+models     = []
+commands   = ["status", "test"]
+hooks      = []
+services   = ["ObservabilityService"]
+signals    = []
+translations = []
+docker     = []
+
+[tool.splent.contract.provides.commands_help]
+status = { usage = "", help = "Where the errors go and who the alerts reach." }
+test = { usage = "", help = "Send a test alert to every channel and a test error to the backend." }
 
 [tool.splent.contract.requires]
 features = []
-env_vars = []
+env_vars = ["OBSERVABILITY_ALERT_DEDUP_MINUTES", "OBSERVABILITY_BACKEND", "OBSERVABILITY_DSN", "OBSERVABILITY_ENVIRONMENT", "OBSERVABILITY_HTTP_TIMEOUT", "OBSERVABILITY_MATRIX_HOMESERVER", "OBSERVABILITY_MATRIX_ROOM_ID", "OBSERVABILITY_MATRIX_TOKEN", "OBSERVABILITY_READINESS_GRACE_SECONDS", "OBSERVABILITY_RELEASE", "OBSERVABILITY_SAMPLE_RATE", "OBSERVABILITY_STATE_DIR", "OBSERVABILITY_TELEGRAM_BOT_TOKEN", "OBSERVABILITY_TELEGRAM_CHAT_ID", "OBSERVABILITY_TRACES_SAMPLE_RATE", "SPLENT_APP"]
+signals  = []
 
 [tool.splent.contract.extensible]
-services = []
+services  = ["ObservabilityService"]
 templates = []
-models = []
-hooks = []
-routes = false
+models    = []
+hooks     = []
+routes    = true
 
 # ── Configuration ─────────────────────────────────────────────────────────────
-# What this feature reads from the environment, and what it falls back to.
-# One line per variable, the value being the default.
-#
-# This is where a default belongs, whether or not the feature ships a
-# container: docker/.env.example only exists for features that bring a
-# service, and a setting is not infrastructure. A product overrides any of
-# these in its own [tool.splent.config]; it never copies the ones it agrees
-# with. `splent product:env --merge` and `splent product:build` both read
-# this, so dev and deploy see the same values.
-#
-# Types map to what an env file can hold: true becomes "true", a list
-# becomes a comma separated string. A table, a list of tables and a list
-# item with a comma cannot, and stop the merge: write one key per value.
-# Keys ending in _HOST_PORT get the product's port offset, so two products
-# can run at once.
+# Where errors go, and whom an alert reaches. Nothing leaves the app until a
+# product picks a backend or a channel; the credentials belong in the
+# deployment's .env, which is not committed.
 [tool.splent.config]
-# OBSERVABILITY_EXAMPLE = "value"
+# Where the errors go: glitchtip or sentry (both through the Sentry SDK and
+# OBSERVABILITY_DSN), email (one mail per kind of error to
+# OBSERVABILITY_EMAIL_TO, through splent_feature_mail), or none (the log).
+OBSERVABILITY_BACKEND = "none"
+# The DSN of the GlitchTip or Sentry project, https://<key>@<host>/<id>.
+OBSERVABILITY_DSN = ""
+# The environment the reports are filed under. Empty means production,
+# development or testing, after the app's profile.
+OBSERVABILITY_ENVIRONMENT = ""
+# The release the reports are filed under. Empty means <product>@<version>,
+# the version the image was built with.
+OBSERVABILITY_RELEASE = ""
+# The share of errors sent to GlitchTip or Sentry, from 0 to 1.
+OBSERVABILITY_SAMPLE_RATE = 1.0
+# The share of requests traced for performance, from 0 to 1. Off by default:
+# a trace carries every query of the request.
+OBSERVABILITY_TRACES_SAMPLE_RATE = 0.0
+# Who is told when something breaks: email, matrix and telegram, any of them.
+# Empty alerts nobody; the backend still gets the errors.
+OBSERVABILITY_ALERT_CHANNELS = []
+# What is alerted on: errors (an unhandled error in a request), readiness
+# (a check of /readyz failing, and recovering) and degraded (what a feature
+# reports with report_degraded).
+OBSERVABILITY_ALERT_ON = ["errors", "readiness", "degraded"]
+# Minutes during which the same alert is not sent again. The next one says
+# how many were held back.
+OBSERVABILITY_ALERT_DEDUP_MINUTES = 60
+# Seconds a readiness check fails before it is alerted on, so a deploy that
+# waits a few seconds for its database alerts nobody.
+OBSERVABILITY_READINESS_GRACE_SECONDS = 60
+# The addresses of the email backend and of the email channel.
+OBSERVABILITY_EMAIL_TO = []
+# The Matrix homeserver of the account that posts the alerts.
+OBSERVABILITY_MATRIX_HOMESERVER = ""
+# The room the alerts go to, !id:server, and the access token of that
+# account. Both in the deployment's .env.
+OBSERVABILITY_MATRIX_ROOM_ID = ""
+OBSERVABILITY_MATRIX_TOKEN = ""
+# The bot that posts the alerts, and the chat they go to. Both in the
+# deployment's .env.
+OBSERVABILITY_TELEGRAM_BOT_TOKEN = ""
+OBSERVABILITY_TELEGRAM_CHAT_ID = ""
+# Seconds a Matrix or Telegram request may take.
+OBSERVABILITY_HTTP_TIMEOUT = 5
+# Where the processes of a container agree on what was alerted. Empty means
+# a directory in the system's temporary directory.
+OBSERVABILITY_STATE_DIR = ""
+
+# ── Parameters ────────────────────────────────────────────────────────────
+# The type and limits of each key above, which product:validate checks a
+# product's value against and the framework resolves at boot. The backend
+# and the channels are the product's to decide (uvl = true: the email ones
+# need splent_feature_mail in the model); the credentials and the
+# destinations are the deployment's. check_settings then refuses what no
+# product means (a backend without its DSN in production).
+[tool.splent.config_schema]
+OBSERVABILITY_BACKEND = { type = "enum", choices = ["glitchtip", "sentry", "email", "none"], uvl = true, help = "Where the errors go." }
+OBSERVABILITY_DSN = { type = "secret", help = "The DSN of the GlitchTip or Sentry project." }
+OBSERVABILITY_ENVIRONMENT = { type = "str", pattern = "[A-Za-z0-9_.-]{1,64}", bind = "deploy", help = "The environment the reports are filed under. Empty: the app's profile." }
+OBSERVABILITY_RELEASE = { type = "str", pattern = "[^\\s/]{1,200}", bind = "deploy", help = "The release the reports are filed under. Empty: <product>@<version>." }
+OBSERVABILITY_SAMPLE_RATE = { type = "float", min = 0, max = 1, bind = "deploy", help = "The share of errors sent." }
+OBSERVABILITY_TRACES_SAMPLE_RATE = { type = "float", min = 0, max = 1, bind = "deploy", help = "The share of requests traced." }
+OBSERVABILITY_ALERT_CHANNELS = { type = "list", choices = ["email", "matrix", "telegram"], uvl = true, help = "Who is told when something breaks." }
+OBSERVABILITY_ALERT_ON = { type = "list", choices = ["errors", "readiness", "degraded"], help = "What is alerted on." }
+OBSERVABILITY_ALERT_DEDUP_MINUTES = { type = "int", min = 1, max = 10080, bind = "deploy", help = "Minutes the same alert is not sent again." }
+OBSERVABILITY_READINESS_GRACE_SECONDS = { type = "int", min = 0, max = 3600, bind = "deploy", help = "Seconds a readiness check fails before it is alerted on." }
+OBSERVABILITY_EMAIL_TO = { type = "list", pattern = "[^@\\s]+@[^@\\s]+", bind = "deploy", help = "The addresses of the email backend and channel." }
+OBSERVABILITY_MATRIX_HOMESERVER = { type = "url", bind = "deploy", help = "The Matrix homeserver, https://matrix.example.org." }
+OBSERVABILITY_MATRIX_ROOM_ID = { type = "secret", help = "The room the alerts go to, !id:server." }
+OBSERVABILITY_MATRIX_TOKEN = { type = "secret", help = "The access token of the account that posts the alerts." }
+OBSERVABILITY_TELEGRAM_BOT_TOKEN = { type = "secret", help = "The token of the bot that posts the alerts." }
+OBSERVABILITY_TELEGRAM_CHAT_ID = { type = "secret", help = "The chat the alerts go to." }
+OBSERVABILITY_HTTP_TIMEOUT = { type = "int", min = 1, max = 60, bind = "deploy", help = "Seconds a Matrix or Telegram request may take." }
+OBSERVABILITY_STATE_DIR = { type = "str", bind = "deploy", help = "Where the processes agree on what was alerted. Empty: the temporary directory." }
