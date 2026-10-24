@@ -1,0 +1,46 @@
+--- a/openhubs_spl.uvl
++++ b/openhubs_spl.uvl
+@@ -13,6 +13,8 @@
+ // [tool.splent.config_schema]); the CLI selects it from the product's value before solving, which needs
+ // splent_cli 1.40.0 or later. captcha_on_* are the forms of CAPTCHA_PROTECTED_FORMS this line has; contact,
+ // comment and careers have no feature here. home_* are the choices of DATASET_HOME_ORDER (dataset 0.6.0).
++// errors_* are the choices of OBSERVABILITY_BACKEND and alerts_* those of OBSERVABILITY_ALERT_CHANNELS
++// (observability 0.1.0): where a product's errors go and who its alerts reach (D20).
+ features
+ 	openhubs_spl
+ 		mandatory
+@@ -33,6 +35,22 @@
+ 					elasticsearch {org 'splent-io', package 'splent_feature_elasticsearch'}
+ 					autodeploy {org 'splent-io', package 'splent_feature_autodeploy'}
+ 					backup {org 'splent-io', package 'splent_feature_backup'}
++					observability {org 'splent-io', package 'splent_feature_observability'}
++						mandatory
++							observability_backend {param 'OBSERVABILITY_BACKEND'}
++								alternative
++									errors_glitchtip {value 'glitchtip'}
++									errors_sentry {value 'sentry'}
++									errors_email {value 'email'}
++									errors_none {value 'none'}
++						optional
++							observability_alerts {param 'OBSERVABILITY_ALERT_CHANNELS'}
++								or
++									alerts_email {value 'email'}
++									alerts_matrix {value 'matrix'}
++									alerts_telegram {value 'telegram'}
++					audit {org 'splent-io', package 'splent_feature_audit'}
++					analytics {org 'splent-io', package 'splent_feature_analytics'}
+ 					mailhog {org 'splent-io', package 'splent_feature_mailhog'}
+ 					phpmyadmin {org 'splent-io', package 'splent_feature_phpmyadmin'}
+ 			identidad
+@@ -101,6 +119,11 @@
+ 	autodeploy => auth
+ 	// mailhog overrides the SMTP settings mail injects, so it loads after mail.
+ 	mailhog => mail
++	// The email backend and the email channel of observability send through mail's MailService.
++	errors_email => mail
++	alerts_email => mail
++	// audit's screen is for administrators, and the account events it keeps are auth's.
++	audit => auth
+ 	profile => auth
+ 	academic_profile => profile
+ 	signup => auth
