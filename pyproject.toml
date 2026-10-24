@@ -13,10 +13,9 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    # report_degraded, register_readiness_listener and request_id are in the
-    # framework release after 1.24.0. Raise this to that release when it is
-    # out; 1.24.0 is what the workspace's copy says until then.
-    "splent_framework>=1.24.0",
+    # report_degraded, register_readiness_listener and request_id came with
+    # the framework's 1.25.0.
+    "splent_framework>=1.25.0",
     # The Sentry SDK, which GlitchTip speaks as well. Imported only when
     # OBSERVABILITY_BACKEND is glitchtip or sentry.
     "sentry-sdk[flask]>=2.20,<3",
