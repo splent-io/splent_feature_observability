@@ -7,19 +7,12 @@ name = "splent_feature_observability"
 version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.13"
-# The license of the SPLENT catalog. COPYING.LESSER and COPYING hold its
-# text; replace them and this line to publish under another license.
 license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    # report_degraded, register_readiness_listener and request_id came with
-    # the framework's 1.25.0.
     "splent_framework>=1.25.0",
-    # The Sentry SDK, which GlitchTip speaks as well. Imported only when
-    # OBSERVABILITY_BACKEND is glitchtip or sentry.
     "sentry-sdk[flask]>=2.20,<3",
-    # Matrix and Telegram, over HTTPS.
     "requests>=2.33,<3",
 ]
 
@@ -31,11 +24,6 @@ include-package-data = true
 where = ["src"]
 exclude = ["*.tests", "*.tests.*"]
 
-# The files the package carries besides its modules. MANIFEST.in, which
-# feature:sync-template rewrites, ships the assets, templates, translations
-# and migrations. This table is the feature's own: a file type only this
-# feature ships (a runtime, the wheels it installs) goes here and survives
-# the sync. The licenses of what is vendored are in both.
 [tool.setuptools.package-data]
 "splent_io.splent_feature_observability" = [
     "assets/vendor/**/LICENSE*",
@@ -53,13 +41,6 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.42.0"
 
-# ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Run `splent feature:contract --write` to refresh it from the source.
-# A refresh keeps description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis),
-# requires.features_optional (what the scan infers is added to it)
-# and provides.routes_manual (routes built from configuration at
-# registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "Errors to GlitchTip, Sentry or email, and alerts by email, Matrix or Telegram on unhandled errors, failed readiness and degraded services"
 archetype = "service"
@@ -93,10 +74,6 @@ models    = []
 hooks     = []
 routes    = true
 
-# ── Configuration ─────────────────────────────────────────────────────────────
-# Where errors go, and whom an alert reaches. Nothing leaves the app until a
-# product picks a backend or a channel; the credentials belong in the
-# deployment's .env, which is not committed.
 [tool.splent.config]
 # Where the errors go: glitchtip or sentry (both through the Sentry SDK and
 # OBSERVABILITY_DSN), email (one mail per kind of error to
@@ -146,13 +123,6 @@ OBSERVABILITY_HTTP_TIMEOUT = 5
 # a directory in the system's temporary directory.
 OBSERVABILITY_STATE_DIR = ""
 
-# ── Parameters ────────────────────────────────────────────────────────────
-# The type and limits of each key above, which product:validate checks a
-# product's value against and the framework resolves at boot. The backend
-# and the channels are the product's to decide (uvl = true: the email ones
-# need splent_feature_mail in the model); the credentials and the
-# destinations are the deployment's. check_settings then refuses what no
-# product means (a backend without its DSN in production).
 [tool.splent.config_schema]
 OBSERVABILITY_BACKEND = { type = "enum", choices = ["glitchtip", "sentry", "email", "none"], uvl = true, help = "Where the errors go." }
 OBSERVABILITY_DSN = { type = "secret", help = "The DSN of the GlitchTip or Sentry project." }
