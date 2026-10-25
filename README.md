@@ -142,30 +142,36 @@ share to count as one.
 
 ## Settings
 
-| Variable | Default | Bind | |
-|---|---|---|---|
-| `OBSERVABILITY_BACKEND` | `none` | product (`uvl`) | `glitchtip`, `sentry`, `email` or `none` |
-| `OBSERVABILITY_DSN` | | secret | `https://<key>@<host>/<project>` |
-| `OBSERVABILITY_ENVIRONMENT` | | deployment | Empty: `production`, `development` or `testing`, after the app's profile |
-| `OBSERVABILITY_RELEASE` | | deployment | Empty: `<product>@<version>` |
-| `OBSERVABILITY_SAMPLE_RATE` | `1.0` | deployment | 0 to 1 |
-| `OBSERVABILITY_TRACES_SAMPLE_RATE` | `0.0` | deployment | 0 to 1 |
-| `OBSERVABILITY_ALERT_CHANNELS` | `[]` | product (`uvl`) | Any of `email`, `matrix`, `telegram` |
-| `OBSERVABILITY_ALERT_ON` | all three | product | Any of `errors`, `readiness`, `degraded` |
-| `OBSERVABILITY_ALERT_DEDUP_MINUTES` | `60` | deployment | |
-| `OBSERVABILITY_READINESS_GRACE_SECONDS` | `60` | deployment | |
-| `OBSERVABILITY_EMAIL_TO` | `[]` | deployment | The email backend's and the email channel's addresses |
-| `OBSERVABILITY_MATRIX_HOMESERVER` | | deployment | `https://matrix.example.org` |
-| `OBSERVABILITY_MATRIX_ROOM_ID` | | secret | `!<id>:<server>` |
-| `OBSERVABILITY_MATRIX_TOKEN` | | secret | |
-| `OBSERVABILITY_TELEGRAM_BOT_TOKEN` | | secret | |
-| `OBSERVABILITY_TELEGRAM_CHAT_ID` | | secret | |
-| `OBSERVABILITY_HTTP_TIMEOUT` | `5` | deployment | Seconds a Matrix or Telegram request may take |
-| `OBSERVABILITY_STATE_DIR` | | deployment | Where the processes agree on what was alerted |
+| Variable | Type | Default | Bind | |
+|---|---|---|---|---|
+| `OBSERVABILITY_BACKEND` | enum | `none` | product (`uvl`) | `glitchtip`, `sentry`, `email` or `none` |
+| `OBSERVABILITY_DSN` | secret | | secret | `https://<key>@<host>/<project>` |
+| `OBSERVABILITY_ENVIRONMENT` | str, `[A-Za-z0-9_.-]{1,64}` | | deployment | Empty: `production`, `development` or `testing`, after the app's profile |
+| `OBSERVABILITY_RELEASE` | str, `[^\s/]{1,200}` | | deployment | Empty: `<product>@<version>` |
+| `OBSERVABILITY_SAMPLE_RATE` | float | `1.0` | deployment | 0 to 1 |
+| `OBSERVABILITY_TRACES_SAMPLE_RATE` | float | `0.0` | deployment | 0 to 1 |
+| `OBSERVABILITY_ALERT_CHANNELS` | list | `[]` | product (`uvl`) | Any of `email`, `matrix`, `telegram` |
+| `OBSERVABILITY_ALERT_ON` | list | all three | product | Any of `errors`, `readiness`, `degraded` |
+| `OBSERVABILITY_ALERT_DEDUP_MINUTES` | int, `1` to `10080` | `60` | deployment | |
+| `OBSERVABILITY_READINESS_GRACE_SECONDS` | int, `0` to `3600` | `60` | deployment | |
+| `OBSERVABILITY_EMAIL_TO` | list of addresses | `[]` | deployment | The email backend's and the email channel's addresses |
+| `OBSERVABILITY_MATRIX_HOMESERVER` | url | | deployment | `https://matrix.example.org` |
+| `OBSERVABILITY_MATRIX_ROOM_ID` | secret | | secret | `!<id>:<server>` |
+| `OBSERVABILITY_MATRIX_TOKEN` | secret | | secret | |
+| `OBSERVABILITY_TELEGRAM_BOT_TOKEN` | secret | | secret | |
+| `OBSERVABILITY_TELEGRAM_CHAT_ID` | secret | | secret | |
+| `OBSERVABILITY_HTTP_TIMEOUT` | int, `1` to `60` | `5` | deployment | Seconds a Matrix or Telegram request may take |
+| `OBSERVABILITY_STATE_DIR` | str | | deployment | Where the processes agree on what was alerted |
 
 The backend and the channels are the product's decisions and are
 reflected in the line's model (`uvl = true`), since the email ones need
-splent_feature_mail. The credentials and the room and chat the alerts go
+splent_feature_mail. In openhubs_spl, `observability` has a mandatory node
+of `OBSERVABILITY_BACKEND` with the alternative `errors_glitchtip`,
+`errors_sentry`, `errors_email` and `errors_none`, and an optional one of
+`OBSERVABILITY_ALERT_CHANNELS` with the or-group `alerts_email`,
+`alerts_matrix` and `alerts_telegram`. `product:validate` selects them from
+the product's values, and `errors_email => mail` and `alerts_email => mail`
+make a product that mails its errors or alerts without mail fail it. The credentials and the room and chat the alerts go
 to are secrets: never in a committed file, always in the deployment's
 `.env`.
 
@@ -189,9 +195,9 @@ sentry it also sends a test error and prints its event id.
 
 ## Enable it in a product
 
-1. Add `observability` to the line's model as an optional platform
-   feature, with the nodes of its backend and channels
-   (`docs/openhubs_spl.uvl.patch` is the change for openhubs_spl).
+1. Select `observability`, an optional platform feature of openhubs_spl,
+   with the nodes of its backend and channels (added by
+   `docs/openhubs_spl.uvl.patch`, see Settings).
 2. Pin it, and decide the backend and the channels in the product's
    `[tool.splent.config]`:
    ```toml
