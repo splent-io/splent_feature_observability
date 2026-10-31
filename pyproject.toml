@@ -11,7 +11,7 @@ license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    "splent_framework>=1.25.0",
+    "splent_framework>=1.30.0",
     "sentry-sdk[flask]>=2.20,<3",
     "requests>=2.33,<3",
 ]

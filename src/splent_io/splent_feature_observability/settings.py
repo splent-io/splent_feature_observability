@@ -18,6 +18,8 @@ import logging
 import os
 from urllib.parse import urlsplit
 
+from splent_framework.site import site_name
+
 logger = logging.getLogger(__name__)
 
 SENTRY_BACKENDS = ("glitchtip", "sentry")
@@ -54,7 +56,7 @@ def release(app) -> str:
 
 def prefix(app) -> str:
     """What heads every alert and every mail: the site and the environment."""
-    site = app.config.get("SITE_NAME") or os.getenv("SPLENT_APP") or app.import_name
+    site = site_name(app)
     return f"[{site} {environment(app)}]"
 
 
