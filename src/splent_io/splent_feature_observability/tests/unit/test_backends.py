@@ -147,3 +147,70 @@ def test_another_backend_takes_the_email_handler_off(make_app, mailed):
 
     assert mailed.sent == []
     assert backends._MAIL_HANDLER.backend is None
+
+
+# ── The warnings of the root logger ──────────────────────────────────────────
+# Python prints them to stderr itself only while the root has no handler. The
+# email handler is one, and with it every feature's warnings left the
+# container's log: UVLHub's Zenodo client said why it could not publish, to
+# nobody, for twelve days.
+
+
+@pytest.fixture
+def bare_root(monkeypatch):
+    """A root logger nobody set up, as in a deployed hub. Emptied when the
+    test calls it, after pytest has put its own capture handlers there."""
+    root = logging.getLogger()
+    monkeypatch.setattr(backends._MAIL_HANDLER, "backend", None)
+
+    def empty():
+        monkeypatch.setattr(root, "handlers", [])
+        return root
+
+    return empty
+
+
+def test_on_a_bare_root_the_warnings_are_still_printed(bare_root):
+    bare_root = bare_root()
+    EmailBackend(None, None, 60).start(None)
+    EmailBackend(None, None, 60).start(None)
+
+    assert bare_root.handlers == [backends._CONSOLE_HANDLER, backends._MAIL_HANDLER]
+    assert backends._CONSOLE_HANDLER.level == logging.WARNING
+
+
+def test_a_root_someone_set_up_keeps_its_own_console(bare_root):
+    bare_root = bare_root()
+    theirs = logging.StreamHandler()
+    bare_root.addHandler(theirs)
+
+    EmailBackend(None, None, 60).start(None)
+
+    assert bare_root.handlers == [theirs, backends._MAIL_HANDLER]
+
+
+def _record(name):
+    return logging.LogRecord(name, logging.WARNING, __file__, 1, "m", None, None)
+
+
+def test_a_line_is_printed_once(monkeypatch, tmp_path):
+    from logging.handlers import RotatingFileHandler
+
+    printed = backends._NotPrintedYet()
+    feature = logging.getLogger("splent_io.splent_feature_x.services")
+    flask_app = logging.getLogger("a_hub")
+    file_only = logging.getLogger("a_hub_files")
+    quiet = logging.getLogger("a_quiet_one")
+    monkeypatch.setattr(flask_app, "handlers", [logging.StreamHandler()])
+    monkeypatch.setattr(
+        file_only, "handlers", [RotatingFileHandler(tmp_path / "app.log")]
+    )
+    monkeypatch.setattr(quiet, "propagate", False)
+
+    assert printed.filter(_record(feature.name)) is True
+    assert printed.filter(_record(file_only.name)) is True
+    # app.logger prints its own lines; they still reach the root.
+    assert printed.filter(_record(flask_app.name)) is False
+    assert printed.filter(_record("a_hub.child")) is False
+    assert printed.filter(_record(quiet.name)) is False
+    file_only.handlers[0].close()

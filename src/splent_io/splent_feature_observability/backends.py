@@ -174,6 +174,14 @@ class EmailBackend:
         _MAIL_HANDLER.backend = self
         root = logging.getLogger()
         if _MAIL_HANDLER not in root.handlers:
+            if not root.handlers:
+                # Nobody set the root logger up, so until now Python printed
+                # its warnings to stderr itself (logging.lastResort). It stops
+                # as soon as the root has any handler, this one included, and
+                # the warnings of every feature vanished from the container's
+                # log: UVLHub's Zenodo client explained for twelve days why it
+                # could not publish, to nobody.
+                root.addHandler(_CONSOLE_HANDLER)
             root.addHandler(_MAIL_HANDLER)
 
     def report_degraded(self, report) -> None:
@@ -240,6 +248,39 @@ class _ErrorMailHandler(logging.Handler):
 
 
 _MAIL_HANDLER = _ErrorMailHandler()
+
+
+class _NotPrintedYet(logging.Filter):
+    """Lets through a line no console handler of its own logger, or of one
+    it passes through on the way to the root, has printed already: app.logger
+    has one of its own (Flask's, or the framework's in debug)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        logger = logging.getLogger(record.name)
+        while logger is not None and logger is not logging.root:
+            for handler in logger.handlers:
+                if isinstance(handler, logging.StreamHandler) and not isinstance(
+                    handler, logging.FileHandler
+                ):
+                    return False
+            if not logger.propagate:
+                return False
+            logger = logger.parent
+        return True
+
+
+def _console_handler() -> logging.Handler:
+    handler = logging.StreamHandler()
+    handler.setLevel(logging.WARNING)
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    )
+    handler.addFilter(_NotPrintedYet())
+    return handler
+
+
+# What prints the warnings of the root logger once _MAIL_HANDLER is on it.
+_CONSOLE_HANDLER = _console_handler()
 
 
 def build_backend(app, dispatcher, state):
