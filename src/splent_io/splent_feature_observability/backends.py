@@ -179,7 +179,7 @@ class EmailBackend:
                 # its warnings to stderr itself (logging.lastResort). It stops
                 # as soon as the root has any handler, this one included, and
                 # the warnings of every feature vanished from the container's
-                # log: UVLHub's Zenodo client explained for twelve days why it
+                # log: a feature's client explained for twelve days why it
                 # could not publish, to nobody.
                 root.addHandler(_CONSOLE_HANDLER)
             root.addHandler(_MAIL_HANDLER)

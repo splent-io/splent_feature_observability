@@ -61,12 +61,12 @@ def test_glitchtip_and_sentry_start_the_sdk_without_personal_data(
         OBSERVABILITY_SAMPLE_RATE=0.5,
         OBSERVABILITY_TRACES_SAMPLE_RATE=0.1,
         OBSERVABILITY_ENVIRONMENT="staging",
-        OBSERVABILITY_RELEASE="uvlhub@3.0.0",
+        OBSERVABILITY_RELEASE="hub@3.0.0",
     )
 
     (options,) = sentry
     assert options["dsn"] == DSN
-    assert (options["environment"], options["release"]) == ("staging", "uvlhub@3.0.0")
+    assert (options["environment"], options["release"]) == ("staging", "hub@3.0.0")
     assert (options["sample_rate"], options["traces_sample_rate"]) == (0.5, 0.1)
     assert options["send_default_pii"] is False
     assert options["include_local_variables"] is False
@@ -152,7 +152,7 @@ def test_another_backend_takes_the_email_handler_off(make_app, mailed):
 # ── The warnings of the root logger ──────────────────────────────────────────
 # Python prints them to stderr itself only while the root has no handler. The
 # email handler is one, and with it every feature's warnings left the
-# container's log: UVLHub's Zenodo client said why it could not publish, to
+# container's log: a feature's client said why it could not publish, to
 # nobody, for twelve days.
 
 

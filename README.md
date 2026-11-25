@@ -2,9 +2,9 @@
 
 Where the errors of a SPLENT product go, and who is told when something
 breaks. The error backend and the alert channels are parameters of the
-feature, so each product of the line chooses its own: uvlhub sends its
-errors to a self-hosted GlitchTip and its alerts by email and to a Matrix
-room (decision D20).
+feature, so each product of the line chooses its own: one product may send
+its errors to a self-hosted GlitchTip and its alerts by email and to a
+Matrix room, another only log them.
 
 | | Choices | Parameter |
 |---|---|---|

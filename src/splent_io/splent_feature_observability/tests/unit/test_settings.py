@@ -100,12 +100,12 @@ def test_the_environment_follows_the_profile_unless_set(make_app):
 
 
 def test_the_release_is_the_product_and_its_version_unless_set(make_app, monkeypatch):
-    monkeypatch.setenv("SPLENT_APP", "uvlhub_splent")
+    monkeypatch.setenv("SPLENT_APP", "my_product")
     monkeypatch.setattr(
         "splent_framework.configuration.configuration.get_app_version", lambda: "3.0.0"
     )
     app = make_app(start=False)
-    assert settings.release(app) == "uvlhub_splent@3.0.0"
+    assert settings.release(app) == "my_product@3.0.0"
     app.config["OBSERVABILITY_RELEASE"] = "v3"
     assert settings.release(app) == "v3"
 
