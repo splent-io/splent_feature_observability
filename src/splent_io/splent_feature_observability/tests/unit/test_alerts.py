@@ -2,9 +2,11 @@
 
 import logging
 import os
+import threading
 
 from flask import Flask
 
+from splent_io.splent_feature_observability import alerts
 from splent_io.splent_feature_observability.alerts import (
     Alert,
     AlertState,
@@ -121,3 +123,47 @@ def test_outside_sync_mode_a_thread_sends_them():
     dispatcher._queue.join()
 
     assert matrix.titles == ["Later"]
+
+
+class _SlowChannel(FakeChannel):
+    def __init__(self, seconds):
+        super().__init__("matrix")
+        self.release = threading.Event()
+        self.seconds = seconds
+
+    def send(self, alert, text):
+        self.release.wait(self.seconds)
+        super().send(alert, text)
+
+
+def test_a_process_that_ends_waits_for_the_alerts_it_queued(monkeypatch):
+    # A command reports and ends at once; the sender is a daemon thread.
+    registered = []
+    monkeypatch.setattr(
+        alerts.atexit, "register", lambda f, *a: registered.append((f, a))
+    )
+    slow = _SlowChannel(seconds=0.3)
+    dispatcher = _dispatcher(sync=False, matrix=slow)
+
+    dispatcher.submit(Alert(key="a", title="Found something"))
+
+    ((wait, args),) = registered
+    assert wait == dispatcher.wait and args == (alerts.EXIT_WAIT,)
+    assert dispatcher.wait(5) is True
+    assert slow.titles == ["Found something"]
+
+
+def test_the_wait_at_the_end_has_a_limit(caplog):
+    slow = _SlowChannel(seconds=5)
+    dispatcher = _dispatcher(sync=False, matrix=slow)
+    dispatcher.submit(Alert(key="a", title="Stuck"))
+
+    with caplog.at_level(logging.WARNING):
+        assert dispatcher.wait(0.2) is False
+    assert "were not sent before the end" in caplog.text
+    slow.release.set()
+    assert dispatcher.wait(5) is True
+
+
+def test_with_nothing_queued_the_end_does_not_wait():
+    assert _dispatcher(sync=False, matrix=FakeChannel()).wait(0) is True

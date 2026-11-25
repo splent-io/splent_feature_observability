@@ -99,6 +99,10 @@ runner is not used on purpose: a task waits for the commit of the request
 that queued it, which an unhandled error rolls back, and in `rq` mode for
 Redis, which may be what is down.
 
+A process that ends waits up to 15 seconds for the alerts it queued, so a
+command a cron job runs, which reports what it found and ends at once,
+still has its alert sent.
+
 ### Channels
 
 - **email**, to `OBSERVABILITY_EMAIL_TO`, through splent_feature_mail's

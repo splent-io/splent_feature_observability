@@ -27,6 +27,7 @@ unhandled error is rolled back; in ``rq`` mode it waits for Redis, which may
 be what is down.
 """
 
+import atexit
 import fcntl
 import hashlib
 import json
@@ -47,6 +48,11 @@ SENDER_THREAD = "splent-observability"
 
 #: Alerts waiting to be sent before new ones are dropped.
 QUEUE_SIZE = 200
+
+#: Seconds a process that ends waits for the alerts it queued. A command
+#: (a cron job that reports what it found) ends right after its report, and
+#: the sender is a daemon thread: without the wait, its alert went with it.
+EXIT_WAIT = 15
 
 ERROR = "error"
 WARNING = "warning"
@@ -288,7 +294,24 @@ class Dispatcher:
                     daemon=True,
                 )
                 thread.start()
+                atexit.register(self.wait, EXIT_WAIT)
             return self._queue
+
+    def wait(self, timeout: float) -> bool:
+        """Wait up to ``timeout`` seconds for the queued alerts to be sent.
+        True when none is left. What a process runs as it ends."""
+        alerts, deadline = self._queue, time.monotonic() + timeout
+        if alerts is None or self._pid != os.getpid():
+            return True
+        while alerts.unfinished_tasks:
+            if time.monotonic() >= deadline:
+                logger.warning(
+                    "observability: %s alerts were not sent before the end.",
+                    alerts.unfinished_tasks,
+                )
+                return False
+            time.sleep(0.05)
+        return True
 
     def _drain(self, alerts) -> None:
         while True:
